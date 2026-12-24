@@ -51,7 +51,7 @@ jobs:
             echo "No ZIP found, building from committed source files."
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::No .zip file or package.json found yet. Upload rasad-app-full.zip to trigger the build."
+            echo "::warning::No .zip file or package.json found yet. Upload rasad-app-v2.zip to trigger the build."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -93,37 +93,36 @@ jobs:
       - name: Install dependencies
         if: steps.extract.outputs.ready == 'true'
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --no-audit --no-fund --legacy-peer-deps
-          fi
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npx expo install --fix
 
       - name: Run TypeScript check
         if: steps.extract.outputs.ready == 'true'
-        run: npx tsc --noEmit || echo "::warning::TypeScript reported warnings; continuing to APK build."
+        run: npx tsc --noEmit
 
       - name: Prebuild Android native project
         if: steps.extract.outputs.ready == 'true'
-        run: npx expo prebuild --platform android --non-interactive --clean
+        run: |
+          npx expo prebuild --platform android --non-interactive --clean
+          sed -i 's/<string name="app_name">Rasad<\/string>/<string name="app_name">رصد<\/string>/g' android/app/src/main/res/values/strings.xml
 
       - name: Make Gradle wrapper executable
         if: steps.extract.outputs.ready == 'true'
         working-directory: android
         run: chmod +x ./gradlew
 
-      - name: Build Debug APK
+      - name: Build Standalone Release APK
         if: steps.extract.outputs.ready == 'true'
         working-directory: android
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleRelease --no-daemon
 
       - name: Upload APK artifact
         if: steps.extract.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Rasad-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Rasad-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
